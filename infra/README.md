@@ -451,4 +451,56 @@ npx cdk deploy AlbStack EcsStack
 curl -i https://<ApiUrl>/health
 
 npx cdk deploy RemindersStack
+npx cdk deploy ObservabilityStack -c "alarmEmail=<mail1>,<mail2>"
+# Cada destinatario confirma su suscripción desde el mail "AWS Notification - Subscription Confirmation"
+```
+
+## Alarmas (ObservabilityStack)
+
+> **Importante: desplegar siempre con los mails del equipo.** Sin ellos, el topic se crea sin
+> suscriptores y las alarmas cambian de estado sin avisarle a nadie.
+>
+> Se pasan uno o varios mails separados por coma (se ignoran espacios y entradas vacías);
+> se crea una suscripción por cada uno.
+>
+> ```bash
+> # Opción 1: contexto de CDK (bash o PowerShell)
+> npx cdk deploy ObservabilityStack -c "alarmEmail=<mail1>,<mail2>"
+>
+> # Opción 2: variable de entorno (bash)
+> ALARM_EMAIL="<mail1>,<mail2>" npx cdk deploy ObservabilityStack
+> ```
+>
+> En PowerShell el valor de `-c` va **entre comillas**: sin ellas, PowerShell interpreta la
+> coma como separador de arreglo y CDK recibe los mails partidos.
+>
+> Después del deploy, cada destinatario tiene que abrir el mail "AWS Notification - Subscription
+> Confirmation" y confirmar su suscripción. Hasta entonces SNS no le manda ninguna alerta.
+
+Siete alarmas de CloudWatch que mandan un mail al topic `mitimiti-alarmas` al entrar en
+ALARM y al volver a OK. Quedan expuestas en `observability.alarms` para el dashboard.
+
+| Alarma | Métrica | Condición | Por qué |
+|---|---|---|---|
+| `mitimiti-api-5xx` | `HTTPCode_Target_5XX_Count` (Sum) | ≥ 5 en 1 min | Errores del backend. Se dispara en vivo con `GET /api/debug/error-500` |
+| `mitimiti-api-latencia-p95` | `TargetResponseTime` (p95) | > 5 s, 3 períodos de 5 min | Lentitud sostenida. El OCR puede tardar hasta 60 s, así que un ticket solo no la dispara |
+| `mitimiti-api-sin-hosts-sanos` | `HealthyHostCount` (Minimum) | < 1, 2 períodos de 1 min | API caída. No es < 2 porque el rolling update al 50 % deja una réplica en cada deploy |
+| `mitimiti-ecs-cpu-alta` | `CPUUtilization` de ECS (Average) | > 80 %, 3 períodos de 5 min | Saturación sostenida, no picos aislados |
+| `mitimiti-rds-cpu-alta` | `CPUUtilization` de RDS (Average) | > 80 %, 3 períodos de 5 min | Idem; la t4g.micro tiene CPU por ráfagas |
+| `mitimiti-rds-poco-almacenamiento` | `FreeStorageSpace` (Minimum) | < 2 GiB | 10 % de los 20 GB, sin autoescalado de almacenamiento |
+| `mitimiti-reminders-errores` | `Errors` de la Lambda `mitimiti-reminders` (Sum) | ≥ 1 en 5 min | El job de recordatorios falló (excepción, timeout o crash). Las líneas `ERROR` de stderr, como el aviso de deprecación de `punycode`, no cuentan |
+
+Sin tráfico, las alarmas de métricas de tráfico y de CPU quedan en OK (`notBreaching`), igual que la del job entre corridas.
+La de hosts sanos trata la falta de datos como falla (`breaching`).
+
+Los mails del equipo no están en el código, ni en `cdk.json`, ni en este README: se pasan con
+`-c "alarmEmail=<mail1>,<mail2>"` o con la variable `ALARM_EMAIL`. Sin ese dato, el topic se crea
+sin suscripción y `cdk synth` muestra un warning (así CI sigue funcionando). SNS no le manda
+alertas a nadie hasta que confirme su suscripción desde el link que llega al mail.
+
+Ver el estado de las alarmas:
+
+```bash
+aws cloudwatch describe-alarms --alarm-name-prefix mitimiti- \
+  --query "MetricAlarms[].[AlarmName,StateValue]" --output table
 ```
