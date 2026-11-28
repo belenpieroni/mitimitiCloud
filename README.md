@@ -166,6 +166,54 @@ y `Request failed` con `statusCode: 500` (del logger de requests).
 
 En local: definí `DEBUG_ERROR_TOKEN` en `.env` antes de `docker compose up` y usá `http://localhost:3000`.
 
+## Estado del despliegue en AWS (28/11/2026)
+
+| Tarea | Avance | Estado | Qué falta |
+|---|---|---|---|
+| Deploy de la app | 100 % | Todos los stacks desplegados desde `main`. El CD con OIDC despliega en cada merge sin cortar el servicio | Nada |
+| MT-32 Lambda de recordatorios | 100 % | EventBridge invoca `mitimiti-reminders` cada 48 hs | Nada |
+| MT-27 Log groups | 100 % | `/mitimiti/ecs/backend` y `/mitimiti/job`, con 30 días de retención | Nada |
+| MT-30 Endpoint de error 500 | 100 % | Desplegado y probado: 404 sin token, 500 con token, requestId visible en Logs Insights | Nada |
+| MT-29 Alarmas y SNS | 95 % | 7 alarmas en OK. Prueba de 5xx completa: pasó a ALARM, llegó el mail y volvió a OK | Que todos los integrantes confirmen su suscripción al topic |
+| MT-28 Dashboard `MitiMiti-Salud` | 100 % | Desplegado, con datos en alarmas, API, ECS y RDS | Datos de Textract y de envíos de recordatorios, que se generan en el ensayo |
+
+### Qué está desplegado (us-east-1)
+
+- `VpcStack`, `SecretsStack`, `RdsStack`, `DbMigrationStack`, `S3Stack` y `EcrStack`.
+- `AlbStack` y `EcsStack`: API en https://d9829919n2bjv.cloudfront.net, con 2 tareas.
+- `GithubOidcStack` (CD), `RemindersStack` (Lambda) y `ObservabilityStack` (alarmas, SNS y dashboard).
+- Dashboard: https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1#dashboards/dashboard/MitiMiti-Salud
+
+Detalle de cada stack, orden de despliegue y cómo pasar los mails de las alarmas: [infra/README.md](infra/README.md).
+
+### Pendientes
+
+1. Que cada integrante confirme la suscripción de SNS desde el mail "AWS Notification - Subscription Confirmation".
+2. Escanear un ticket desde la app contra la API de AWS, para que aparezca la fila de Textract del dashboard.
+3. Para ver envíos de recordatorios: cargar un vencimiento cercano o un gasto pendiente y ejecutar el job
+   con `aws lambda invoke --function-name mitimiti-reminders out.json` (puede mandar notificaciones reales).
+4. Verificar que `cdk synth` tome la variable de entorno `ALARM_EMAIL` (no tiene que aparecer el warning
+   `mitimiti:sinAlarmEmail`).
+
+### Comandos para la demo (PowerShell)
+
+```powershell
+# Error 500 controlado y alarma de 5xx (pasa a ALARM en unos 3 minutos)
+$TOKEN = (aws secretsmanager get-secret-value --secret-id mitimiti/debug --query SecretString --output text | ConvertFrom-Json).DEBUG_ERROR_TOKEN
+1..8 | % { curl.exe -s -o NUL -w "%{http_code} " -H "x-debug-token: $TOKEN" https://d9829919n2bjv.cloudfront.net/api/debug/error-500 }
+
+# Estado de las alarmas
+aws cloudwatch describe-alarms --alarm-name-prefix mitimiti- --query "MetricAlarms[].[AlarmName,StateValue]" --output table
+```
+
+Logs Insights sobre `/mitimiti/ecs/backend`:
+
+```text
+fields @timestamp, level, msg, err, route, statusCode
+| filter err = "[debug] Error 500 simulado"
+| sort @timestamp desc
+```
+
 ## Flujo Completo
 
 1. Levantá ambos servicios:
