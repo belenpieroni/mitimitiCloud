@@ -12,6 +12,7 @@ import { AlbStack } from '../lib/alb-stack';
 import { GithubOidcStack } from '../lib/github-oidc-stack';
 import { S3Stack } from '../lib/s3-stack';
 import { RemindersStack } from '../lib/reminders-stack';
+import { ObservabilityStack } from '../lib/observability-stack';
 
 const app = new cdk.App();
 
@@ -82,6 +83,14 @@ new RemindersStack(app, 'RemindersStack', {
   vpc: network.vpc,
   rdsSecurityGroup: network.rdsSecurityGroup,
   dbSecret: database.dbSecret,
+});
+
+// Alarmas y alertas por mail. Solo consume recursos de otros stacks; nadie depende de él.
+export const observability = new ObservabilityStack(app, 'ObservabilityStack', {
+  env,
+  targetGroup: edge.targetGroup,
+  service: compute.service,
+  dbInstance: database.instance,
 });
 
 new GithubOidcStack(app, 'GithubOidcStack', {
