@@ -498,9 +498,46 @@ Los mails del equipo no están en el código, ni en `cdk.json`, ni en este READM
 sin suscripción y `cdk synth` muestra un warning (así CI sigue funcionando). SNS no le manda
 alertas a nadie hasta que confirme su suscripción desde el link que llega al mail.
 
+> **Ojo al redesplegar:** `ObservabilityStack` hay que desplegarlo **siempre con la lista completa de
+> mails**. Si se despliega sin `alarmEmail` (o con menos mails), CloudFormation borra las
+> suscripciones que falten y cada persona tiene que volver a confirmar. Antes de desplegar,
+> el `cdk diff` no tiene que mostrar `[-] AWS::SNS::Subscription`.
+
 Ver el estado de las alarmas:
 
 ```bash
 aws cloudwatch describe-alarms --alarm-name-prefix mitimiti- \
   --query "MetricAlarms[].[AlarmName,StateValue]" --output table
 ```
+
+## Dashboard de salud (MitiMiti-Salud)
+
+Lo crea `ObservabilityStack` (`lib/health-dashboard.ts`), así que se despliega junto con las alarmas.
+La URL sale en el output `DashboardUrl`. Por defecto muestra las últimas 3 horas.
+
+| Fila | Qué muestra | Fuente |
+|---|---|---|
+| 1. Alarmas | Estado de las 7 alarmas | `ObservabilityStack.alarms` |
+| 2. API (ALB) | Requests por minuto, 4xx y 5xx, latencia p50 y p95, tareas sanas y no sanas | `AWS/ApplicationELB` del target group |
+| 3. Backend (ECS) | CPU y memoria del servicio, tareas corriendo contra deseadas | `AWS/ECS` y `ECS/ContainerInsights` |
+| 4. Base de datos (RDS) | CPU, conexiones abiertas, almacenamiento libre en GiB | `AWS/RDS` |
+| 5. OCR (Textract) | Tickets analizados, errores, throttling y tiempo de respuesta | `AWS/Textract`, `Operation=AnalyzeExpense` |
+| 6. Notificaciones | Invocaciones, errores y duración de la Lambda; recordatorios enviados y errores de push | `AWS/Lambda` (`mitimiti-reminders`) y métricas propias `MitiMiti` |
+
+Los gráficos de 5xx, latencia, CPU y almacenamiento tienen una línea horizontal con el umbral
+de la alarma correspondiente.
+
+Las métricas propias salen de dos filtros de métricas sobre `/mitimiti/job`:
+
+| Métrica (`MitiMiti`) | Patrón | Líneas que cuenta |
+|---|---|---|
+| `RecordatoriosEnviados` | `"Recordatorio" "enviado para"` | `[cron] Recordatorio de servicio enviado para: ...` y `[cron] Recordatorio de gasto enviado para: ...` |
+| `ErroresPush` | `"[push] Error"` | `[push] Error en receipt: ...` y `[push] Error enviando chunk: ...` |
+
+Notas:
+
+- La fila de Textract queda vacía hasta que se analiza el primer ticket en AWS: la métrica no
+  existe hasta entonces.
+- El job corre cada 48 hs: para ver la fila de notificaciones conviene ampliar el rango a 1 semana.
+- Las métricas de la Lambda, de Textract y los filtros se arman por nombre, así que el dashboard
+  no crea exports en `RemindersStack` ni hace falta redesplegarlo.

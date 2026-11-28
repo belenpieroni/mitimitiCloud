@@ -8,6 +8,7 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 import { config } from './config';
+import { HealthDashboard } from './health-dashboard';
 
 export interface ObservabilityStackProps extends cdk.StackProps {
   /** Target group del backend (AlbStack): 5xx, latencia y hosts sanos. */
@@ -25,11 +26,12 @@ export interface ObservabilityStackProps extends cdk.StackProps {
  * la variable ALARM_EMAIL (uno o varios, separados por coma). Si no viene ninguno, el topic
  * se crea sin suscripción y el synth avisa, así CI puede seguir corriendo `cdk synth`.
  *
- * Las siete alarmas quedan en `alarms` para el dashboard (MT-28).
+ * Las siete alarmas quedan en `alarms` y encabezan el dashboard MitiMiti-Salud (MT-28).
  */
 export class ObservabilityStack extends cdk.Stack {
   public readonly topic: sns.Topic;
   public readonly alarms: cloudwatch.Alarm[];
+  public readonly dashboard: cloudwatch.Dashboard;
 
   constructor(scope: Construct, id: string, props: ObservabilityStackProps) {
     super(scope, id, props);
@@ -184,6 +186,14 @@ export class ObservabilityStack extends cdk.Stack {
       alarm.addAlarmAction(action);
       alarm.addOkAction(action);
     }
+
+    // Dashboard de salud (MT-28).
+    this.dashboard = new HealthDashboard(this, 'HealthDashboard', {
+      targetGroup: props.targetGroup,
+      service: props.service,
+      dbInstance: props.dbInstance,
+      alarms: this.alarms,
+    }).dashboard;
 
     new cdk.CfnOutput(this, 'AlarmTopicArn', { value: this.topic.topicArn });
   }
