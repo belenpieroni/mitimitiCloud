@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "mitimiti",
+    "name": "Miti Miti",
     "slug": "mitimiti",
     "version": "1.0.0",
     "scheme": "mitimiti",
@@ -18,7 +18,13 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.thiagoperez.mitimiti",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Miti Miti usa la cámara para escanear los tickets de tus gastos.",
+        "NSPhotoLibraryUsageDescription": "Miti Miti accede a tus fotos para que puedas subir la imagen de un ticket.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -31,7 +37,24 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Miti Miti usa la cámara para escanear los tickets de tus gastos.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Miti Miti accede a tus fotos para que puedas subir la imagen de un ticket.",
+          "cameraPermission": "Miti Miti usa la cámara para escanear los tickets de tus gastos.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-notifications"
     ],
     "extra": {
       "eas": {
