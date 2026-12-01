@@ -34,7 +34,7 @@ export default function CaptureTicketModal({ visible, onClose, onAmountExtracted
     if (cameraRef.current) {
       try {
         const photo = await cameraRef.current.takePictureAsync({
-          quality: 0.9,
+          quality: 0.6, // Foto más liviana: sube más rápido a S3 y Textract la lee igual
           base64: false,
         });
         setCapturedPhoto(photo.uri);
