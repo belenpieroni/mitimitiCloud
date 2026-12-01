@@ -1,0 +1,17 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://d9829919n2bjv.cloudfront.net/api"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

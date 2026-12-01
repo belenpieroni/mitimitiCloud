@@ -11,6 +11,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { scanTicket } from '../services/ocrService';
@@ -33,7 +34,7 @@ export default function CaptureTicketModal({ visible, onClose, onAmountExtracted
     if (cameraRef.current) {
       try {
         const photo = await cameraRef.current.takePictureAsync({
-          quality: 0.9,
+          quality: 0.6, // Foto más liviana: sube más rápido a S3 y Textract la lee igual
           base64: false,
         });
         setCapturedPhoto(photo.uri);
@@ -134,13 +135,19 @@ export default function CaptureTicketModal({ visible, onClose, onAmountExtracted
       )}
 
       <View style={styles.fullScreen}>
-        {/* Header */}
-        <View style={styles.modalHeader}>
-          <Text style={styles.modalTitle}>Escanear ticket</Text>
-          <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-            <Ionicons name="close" size={26} color="#333" />
-          </TouchableOpacity>
-        </View>
+        {/* Header: SafeAreaView lo baja debajo de la barra de estado y el notch en iOS */}
+        <SafeAreaView edges={['top']} style={styles.headerSafeArea}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Escanear ticket</Text>
+            <TouchableOpacity
+              onPress={handleClose}
+              style={styles.closeButton}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Ionicons name="close" size={26} color="#333" />
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
 
         {!capturedPhoto ? (
           <View style={styles.cameraContainer}>
@@ -180,7 +187,7 @@ export default function CaptureTicketModal({ visible, onClose, onAmountExtracted
               style={styles.previewImage}
               resizeMode="contain"
             />
-            <View style={styles.previewActions}>
+            <SafeAreaView edges={['bottom']} style={styles.previewActions}>
               <TouchableOpacity
                 style={styles.btnRetry}
                 onPress={() => setCapturedPhoto(null)}
@@ -196,7 +203,7 @@ export default function CaptureTicketModal({ visible, onClose, onAmountExtracted
                 <Ionicons name="scan-outline" size={18} color="white" style={{ marginRight: 6 }} />
                 <Text style={styles.btnProcessingText}>Escanear</Text>
               </TouchableOpacity>
-            </View>
+            </SafeAreaView>
           </View>
         )}
       </View>
@@ -209,6 +216,9 @@ const styles = StyleSheet.create({
   fullScreen: {
     flex: 1,
     backgroundColor: '#000',
+  },
+  headerSafeArea: {
+    backgroundColor: 'white',
   },
   modalHeader: {
     flexDirection: 'row',
